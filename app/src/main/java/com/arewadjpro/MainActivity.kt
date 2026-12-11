@@ -65,6 +65,7 @@ class MainActivity:ComponentActivity(){
   if(uris.isNotEmpty()) message="${uris.size} file(s) added to Music Library"
  }
  LaunchedEffect(engine){
+  engine.setCrossfader(crossfader)
   while(true){
    positionA=engine.deckA.currentPosition.coerceAtLeast(0L); positionB=engine.deckB.currentPosition.coerceAtLeast(0L)
    durationA=engine.deckA.duration.takeIf{it>0L}?:0L; durationB=engine.deckB.duration.takeIf{it>0L}?:0L
@@ -76,7 +77,7 @@ class MainActivity:ComponentActivity(){
   engine.load(deck,track.uri)
   if(deck==DualDeckAudioEngine.Deck.A){trackA=track;positionA=0L;bpmA=120f}
   else {trackB=track;positionB=0L;bpmB=120f}
-  sync=false; engine.enableSync(false)
+  sync=false; engine.disableSync()
   message="Loaded ${track.name} to Deck ${deck.name}"
  }
  Column(Modifier.fillMaxSize().background(bg).padding(5.dp), verticalArrangement=Arrangement.spacedBy(4.dp)){
