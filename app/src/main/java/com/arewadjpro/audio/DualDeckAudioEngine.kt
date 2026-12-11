@@ -70,6 +70,9 @@ class DualDeckAudioEngine(context: Context) {
         p.seekTo((p.currentPosition + deltaMs).coerceIn(0L, max))
     }
     fun setHotCue(deck: Deck, slot: Int) { require(slot in 1..4); hotCues.getValue(deck)[slot] = player(deck).currentPosition }
+    fun tapHotCue(deck: Deck, slot: Int) {
+        if (hotCues.getValue(deck).containsKey(slot)) triggerHotCue(deck, slot) else setHotCue(deck, slot)
+    }
     fun triggerHotCue(deck: Deck, slot: Int): Boolean {
         val point = hotCues.getValue(deck)[slot] ?: return false
         player(deck).seekTo(point); player(deck).play(); return true
