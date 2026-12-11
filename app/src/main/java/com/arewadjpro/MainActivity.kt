@@ -87,7 +87,7 @@ class MainActivity:ComponentActivity(){
   Row(Modifier.fillMaxWidth().height(31.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){ Wave(blue,Modifier.weight(1f)); Wave(red,Modifier.weight(1f)) }
   Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
    Deck(DualDeckAudioEngine.Deck.A,engine,"DECK A",trackA?.name?:"Load a track",bpmA,blue,playingA,{if(trackA!=null){if(playingA)engine.pause(DualDeckAudioEngine.Deck.A) else engine.play(DualDeckAudioEngine.Deck.A)}else picker.launch(arrayOf("audio/*"))},positionA,durationA,{bpmA=it;engine.setBeatGrid(DualDeckAudioEngine.Deck.A,DualDeckAudioEngine.BeatGrid(it.toDouble()))},Modifier.weight(1f))
-   Mixer(selected,{selected=it},crossfader,{crossfader=it;engine.setCrossfader(it)},Modifier.width(166.dp).fillMaxHeight())
+   Mixer(selected,{selected=it},crossfader,{crossfader=it;engine.setCrossfader(it)},engine,Modifier.width(166.dp).fillMaxHeight())
    Deck(DualDeckAudioEngine.Deck.B,engine,"DECK B",trackB?.name?:"Load a track",bpmB,red,playingB,{if(trackB!=null){if(playingB)engine.pause(DualDeckAudioEngine.Deck.B) else engine.play(DualDeckAudioEngine.Deck.B)}else picker.launch(arrayOf("audio/*"))},positionB,durationB,{bpmB=it;engine.setBeatGrid(DualDeckAudioEngine.Deck.B,DualDeckAudioEngine.BeatGrid(it.toDouble()))},Modifier.weight(1f))
   }
   Row(Modifier.fillMaxWidth().height(47.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -154,12 +154,41 @@ private fun queryDisplayName(context:Context,uri:Uri):String{
 }
 private fun formatTime(ms:Long):String{val s=(ms.coerceAtLeast(0L)/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
 
-@Composable private fun Mixer(selected:String,onSelect:(String)->Unit,crossfader:Float,onCrossfader:(Float)->Unit,modifier:Modifier){
- Column(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF151C29)).border(1.dp,Color(0xFF39465B),RoundedCornerShape(7.dp)).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
-  Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){listOf("EQ","MIXER","FX").forEach{Text(it,color=if(selected==it)white else muted,fontSize=10.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clip(RoundedCornerShape(4.dp)).background(if(selected==it)Color(0xFF0759B8) else Color(0xFF263449)).clickable{onSelect(it)}.padding(horizontal=7.dp,vertical=7.dp))}}
-  Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){Column(verticalArrangement=Arrangement.SpaceEvenly){listOf("HI","MID","LOW").forEach{Text("◉\n$it",color=white,fontSize=10.sp)}};Text("▮\n▮\n▮\n▮\n▮\n▮\n▮",color=Color(0xFF30E879),fontSize=14.sp,lineHeight=13.sp);Text("▮\n▮\n▮\n▮\n▮\n▮\n▮",color=Color(0xFFFFC247),fontSize=14.sp,lineHeight=13.sp);Column(verticalArrangement=Arrangement.SpaceEvenly){listOf("HI","MID","LOW").forEach{Text("◉\n$it",color=white,fontSize=10.sp)}}}
-  Text("CROSSFADER",color=white,fontSize=8.sp,fontWeight=FontWeight.Bold)
-  Slider(value=crossfader,onValueChange=onCrossfader,colors=SliderDefaults.colors(thumbColor=white,activeTrackColor=blue,inactiveTrackColor=red))
+@Composable private fun Mixer(selected:String,onSelect:(String)->Unit,crossfader:Float,onCrossfader:(Float)->Unit,engine:DualDeckAudioEngine,modifier:Modifier){
+ var hiA by remember { mutableFloatStateOf(0f) }; var midA by remember { mutableFloatStateOf(0f) }; var lowA by remember { mutableFloatStateOf(0f) }
+ var hiB by remember { mutableFloatStateOf(0f) }; var midB by remember { mutableFloatStateOf(0f) }; var lowB by remember { mutableFloatStateOf(0f) }
+ var bass by remember { mutableStateOf(false) }; var wide by remember { mutableStateOf(false) }
+ Column(modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFF151C29)).border(1.dp,Color(0xFF39465B),RoundedCornerShape(7.dp)).padding(5.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+  Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){listOf("EQ","MIXER","FX").forEach{Text(it,color=if(selected==it)white else muted,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clip(RoundedCornerShape(4.dp)).background(if(selected==it)Color(0xFF0759B8) else Color(0xFF263449)).clickable{onSelect(it)}.padding(horizontal=6.dp,vertical=6.dp))}}
+  when(selected){
+   "EQ" -> {
+    Text("DECK A",color=blue,fontSize=8.sp,fontWeight=FontWeight.Bold)
+    listOf(Triple("HI",hiA){v:Float->hiA=v;engine.setEq(DualDeckAudioEngine.Deck.A,0,v)},Triple("MID",midA){v:Float->midA=v;engine.setEq(DualDeckAudioEngine.Deck.A,1,v)},Triple("LOW",lowA){v:Float->lowA=v;engine.setEq(DualDeckAudioEngine.Deck.A,2,v)}).forEach{(label,value,change)->Row(verticalAlignment=Alignment.CenterVertically){Text(label,color=white,fontSize=8.sp,modifier=Modifier.width(27.dp));Slider(value=value,onValueChange=change,valueRange=-12f..12f,modifier=Modifier.weight(1f).height(19.dp),colors=SliderDefaults.colors(thumbColor=blue,activeTrackColor=blue))}}
+    Divider(color=Color(0xFF46536A))
+    Text("DECK B",color=red,fontSize=8.sp,fontWeight=FontWeight.Bold)
+    listOf(Triple("HI",hiB){v:Float->hiB=v;engine.setEq(DualDeckAudioEngine.Deck.B,0,v)},Triple("MID",midB){v:Float->midB=v;engine.setEq(DualDeckAudioEngine.Deck.B,1,v)},Triple("LOW",lowB){v:Float->lowB=v;engine.setEq(DualDeckAudioEngine.Deck.B,2,v)}).forEach{(label,value,change)->Row(verticalAlignment=Alignment.CenterVertically){Text(label,color=white,fontSize=8.sp,modifier=Modifier.width(27.dp));Slider(value=value,onValueChange=change,valueRange=-12f..12f,modifier=Modifier.weight(1f).height(19.dp),colors=SliderDefaults.colors(thumbColor=red,activeTrackColor=red))}}
+   }
+   "MIXER" -> {
+    Text("MASTER MIX",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold)
+    Text("A  ▮ ▮ ▮ ▮     ▮ ▮ ▮ ▮  B",color=Color(0xFF38E879),fontSize=9.sp)
+    Spacer(Modifier.weight(1f))
+    Text("CROSSFADER",color=white,fontSize=8.sp,fontWeight=FontWeight.Bold)
+    Slider(value=crossfader,onValueChange=onCrossfader,colors=SliderDefaults.colors(thumbColor=white,activeTrackColor=blue,inactiveTrackColor=red))
+    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){Text("A",color=blue,fontSize=10.sp);Text("◀",color=white,fontSize=10.sp);Text("▶",color=white,fontSize=10.sp);Text("B",color=red,fontSize=10.sp)}
+   }
+   else -> {
+    Text("AUDIO FX",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold)
+    listOf("BASS BOOST","STEREO WIDE").forEachIndexed{i,label->
+     val active=if(i==0)bass else wide
+     Text((if(active)"● " else "○ ")+label,color=if(active)Color(0xFFFFC247) else white,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color(0xFF0A111D)).clickable{
+      if(i==0){bass=!bass;engine.setBassBoost(DualDeckAudioEngine.Deck.A,bass);engine.setBassBoost(DualDeckAudioEngine.Deck.B,bass)}
+      else{wide=!wide;engine.setVirtualizer(DualDeckAudioEngine.Deck.A,wide);engine.setVirtualizer(DualDeckAudioEngine.Deck.B,wide)}
+     }.padding(7.dp))
+    }
+    Text("FX are device audio effects",color=muted,fontSize=7.sp)
+   }
+  }
+  if(selected!="MIXER"){Spacer(Modifier.weight(1f));Text("CROSS FADER",color=white,fontSize=8.sp);Slider(value=crossfader,onValueChange=onCrossfader,modifier=Modifier.height(23.dp),colors=SliderDefaults.colors(thumbColor=white,activeTrackColor=blue,inactiveTrackColor=red))}
  }
 }
 @Composable private fun Small(t:String,c:Color,m:Modifier=Modifier,onClick:()->Unit={}){Box(m.height(25.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF080D15)).border(1.dp,c,RoundedCornerShape(4.dp)).clickable{onClick()},contentAlignment=Alignment.Center){Text(t,color=white,fontSize=10.sp,fontWeight=FontWeight.Bold)}}
