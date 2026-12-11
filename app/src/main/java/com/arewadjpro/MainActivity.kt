@@ -178,10 +178,14 @@ private fun formatTime(ms:Long):String{val s=(ms.coerceAtLeast(0L)/1000).toInt()
   when(selected){
    "EQ" -> {
     Text("DECK A",color=blue,fontSize=8.sp,fontWeight=FontWeight.Bold)
-    listOf(Triple("HI",hiA){v:Float->hiA=v;engine.setEq(DualDeckAudioEngine.Deck.A,0,v)},Triple("MID",midA){v:Float->midA=v;engine.setEq(DualDeckAudioEngine.Deck.A,1,v)},Triple("LOW",lowA){v:Float->lowA=v;engine.setEq(DualDeckAudioEngine.Deck.A,2,v)}).forEach{(label,value,change)->Row(verticalAlignment=Alignment.CenterVertically){Text(label,color=white,fontSize=8.sp,modifier=Modifier.width(27.dp));Slider(value=value,onValueChange=change,valueRange=-12f..12f,modifier=Modifier.weight(1f).height(19.dp),colors=SliderDefaults.colors(thumbColor=blue,activeTrackColor=blue))}}
+    EqControl("HI",hiA,blue){v->hiA=v;engine.setEq(DualDeckAudioEngine.Deck.A,0,v)}
+    EqControl("MID",midA,blue){v->midA=v;engine.setEq(DualDeckAudioEngine.Deck.A,1,v)}
+    EqControl("LOW",lowA,blue){v->lowA=v;engine.setEq(DualDeckAudioEngine.Deck.A,2,v)}
     Divider(color=Color(0xFF46536A))
     Text("DECK B",color=red,fontSize=8.sp,fontWeight=FontWeight.Bold)
-    listOf(Triple("HI",hiB){v:Float->hiB=v;engine.setEq(DualDeckAudioEngine.Deck.B,0,v)},Triple("MID",midB){v:Float->midB=v;engine.setEq(DualDeckAudioEngine.Deck.B,1,v)},Triple("LOW",lowB){v:Float->lowB=v;engine.setEq(DualDeckAudioEngine.Deck.B,2,v)}).forEach{(label,value,change)->Row(verticalAlignment=Alignment.CenterVertically){Text(label,color=white,fontSize=8.sp,modifier=Modifier.width(27.dp));Slider(value=value,onValueChange=change,valueRange=-12f..12f,modifier=Modifier.weight(1f).height(19.dp),colors=SliderDefaults.colors(thumbColor=red,activeTrackColor=red))}}
+    EqControl("HI",hiB,red){v->hiB=v;engine.setEq(DualDeckAudioEngine.Deck.B,0,v)}
+    EqControl("MID",midB,red){v->midB=v;engine.setEq(DualDeckAudioEngine.Deck.B,1,v)}
+    EqControl("LOW",lowB,red){v->lowB=v;engine.setEq(DualDeckAudioEngine.Deck.B,2,v)}
    }
    "MIXER" -> {
     Text("MASTER MIX",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold)
@@ -204,6 +208,12 @@ private fun formatTime(ms:Long):String{val s=(ms.coerceAtLeast(0L)/1000).toInt()
    }
   }
   if(selected!="MIXER"){Spacer(Modifier.weight(1f));Text("CROSS FADER",color=white,fontSize=8.sp);Slider(value=crossfader,onValueChange=onCrossfader,modifier=Modifier.height(23.dp),colors=SliderDefaults.colors(thumbColor=white,activeTrackColor=blue,inactiveTrackColor=red))}
+ }
+}
+@Composable private fun EqControl(label:String,value:Float,accent:Color,onChange:(Float)->Unit){
+ Row(verticalAlignment=Alignment.CenterVertically){
+  Text(label,color=white,fontSize=8.sp,modifier=Modifier.width(27.dp))
+  Slider(value=value,onValueChange=onChange,valueRange=-12f..12f,modifier=Modifier.weight(1f).height(19.dp),colors=SliderDefaults.colors(thumbColor=accent,activeTrackColor=accent))
  }
 }
 @Composable private fun Small(t:String,c:Color,m:Modifier=Modifier,onClick:()->Unit={}){Box(m.height(25.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF080D15)).border(1.dp,c,RoundedCornerShape(4.dp)).clickable{onClick()},contentAlignment=Alignment.Center){Text(t,color=white,fontSize=10.sp,fontWeight=FontWeight.Bold)}}
