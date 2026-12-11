@@ -44,7 +44,8 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun Studio(engine:DualDeckAudioEngine){
  val context= LocalContext.current
- var tracks by remember { mutableStateOf(listOf<AudioTrack>()) }
+ var tracks by remember { mutableStateOf(loadSavedTracks(context)) }
+ LaunchedEffect(tracks) { saveTracks(context, tracks) }
  var trackA by remember { mutableStateOf<AudioTrack?>(null) }
  var trackB by remember { mutableStateOf<AudioTrack?>(null) }
  var playingA by remember { mutableStateOf(false) }; var playingB by remember { mutableStateOf(false) }
@@ -107,17 +108,30 @@ class MainActivity:ComponentActivity(){
    Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(2.dp)){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("♫   Title / file name",color=white,fontSize=10.sp,fontWeight=FontWeight.Bold);Text("ADD",color=muted,fontSize=9.sp)}
     if(tracks.isEmpty()) Box(Modifier.fillMaxSize().clickable{picker.launch(arrayOf("audio/*"))},contentAlignment=Alignment.Center){Text("Tap + ADD MUSIC to import audio files",color=muted,fontSize=11.sp)}
-    else tracks.take(5).forEachIndexed{i,t->Row(Modifier.fillMaxWidth().background(if(i==0)Color(0xFF0759B8) else Color(0xFF111925),RoundedCornerShape(2.dp)).padding(horizontal=5.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+    else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(2.dp)){tracks.forEachIndexed{i,t->Row(Modifier.fillMaxWidth().background(if(i==0)Color(0xFF0759B8) else Color(0xFF111925),RoundedCornerShape(2.dp)).padding(horizontal=5.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
      Text("♫",color=if(i==0)white else blue,fontSize=11.sp)
      Text(t.name,color=if(i==0)white else muted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
      Text("A",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.background(Color(0xFF0759B8),RoundedCornerShape(3.dp)).clickable{load(DualDeckAudioEngine.Deck.A,t)}.padding(horizontal=9.dp,vertical=4.dp))
      Text("B",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold,modifier=Modifier.background(Color(0xFF9B1230),RoundedCornerShape(3.dp)).clickable{load(DualDeckAudioEngine.Deck.B,t)}.padding(horizontal=9.dp,vertical=4.dp))
-    }}
+    }}}
    }
    Box(Modifier.width(112.dp).fillMaxHeight().background(Color(0xFF310743),RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){Text("👑\nAREWA DJ PRO\nMix • Scratch • Enjoy",color=Color(0xFFFFD45A),fontSize=12.sp,fontWeight=FontWeight.ExtraBold)}
   }
   if(message.isNotBlank()) Text(message,color=Color(0xFF74D7FF),fontSize=9.sp,maxLines=1)
  }
+}
+
+
+private fun loadSavedTracks(context:Context):List<AudioTrack>{
+ val prefs=context.getSharedPreferences("arewa_dj_library",Context.MODE_PRIVATE)
+ return prefs.getStringSet("tracks", emptySet()).orEmpty().mapNotNull{entry->
+  val split=entry.split("|",limit=2)
+  if(split.size!=2) null else runCatching{AudioTrack(Uri.parse(split[0]),split[1])}.getOrNull()
+ }
+}
+private fun saveTracks(context:Context,tracks:List<AudioTrack>){
+ val values=tracks.map{"${it.uri}|"+it.name}.toSet()
+ context.getSharedPreferences("arewa_dj_library",Context.MODE_PRIVATE).edit().putStringSet("tracks",values).apply()
 }
 
 private fun queryDisplayName(context:Context,uri:Uri):String{
