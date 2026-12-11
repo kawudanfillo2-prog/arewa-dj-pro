@@ -105,6 +105,11 @@ class DualDeckAudioEngine(context: Context) {
     }
 
     fun setMaster(deck: Deck) { master = deck }
+    fun disableSync() {
+        syncEnabled = false
+        val slave = other(master)
+        player(slave).setPlaybackParameters(PlaybackParameters(pitchValues[slave] ?: 1f, 1f))
+    }
 
     fun setCrossfader(value: Float) {
         val x = value.coerceIn(0f, 1f)
