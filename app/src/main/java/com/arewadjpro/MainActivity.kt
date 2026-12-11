@@ -144,12 +144,19 @@ private fun queryDisplayName(context:Context,uri:Uri):String{
 @Composable private fun Wave(accent:Color,modifier:Modifier){Row(modifier.fillMaxHeight().background(Color(0xFF07101C),RoundedCornerShape(4.dp)).padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){repeat(80){i->val h=listOf(7,15,22,11,26,17,9,23,13,19,8,27)[i%12];Box(Modifier.width(2.dp).height(h.dp).background(accent,RoundedCornerShape(2.dp)))}}}
 
 @Composable private fun Deck(deck:DualDeckAudioEngine.Deck,engine:DualDeckAudioEngine,label:String,title:String,bpm:Float,accent:Color,playing:Boolean,onPlay:()->Unit,position:Long,duration:Long,onBpm:(Float)->Unit,modifier:Modifier){
+ var pitch by remember(deck) { mutableFloatStateOf(0f) }; var keyLock by remember(deck) { mutableStateOf(false) }
  Column(modifier.fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(panel).border(1.dp,accent,RoundedCornerShape(7.dp)).padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text(label,color=accent,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(title,color=white,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)}
    Column(horizontalAlignment=Alignment.End){Text(String.format("%.1f",bpm),color=accent,fontSize=21.sp,fontWeight=FontWeight.ExtraBold);Text("BPM",color=white,fontSize=9.sp)}
   }
   Slider(value=bpm,onValueChange=onBpm,valueRange=60f..200f,modifier=Modifier.fillMaxWidth().height(19.dp),colors=SliderDefaults.colors(thumbColor=accent,activeTrackColor=accent,inactiveTrackColor=Color.DarkGray))
+  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+   Text("PITCH",color=muted,fontSize=8.sp)
+   Slider(value=pitch,onValueChange={pitch=it;engine.setPitch(deck,it)},valueRange=-8f..8f,modifier=Modifier.weight(1f).height(19.dp),colors=SliderDefaults.colors(thumbColor=accent,activeTrackColor=accent))
+   Text("%+.0f".format(pitch),color=white,fontSize=8.sp)
+   Text(if(keyLock)"KEY LOCK ON" else "KEY LOCK",color=if(keyLock)Color(0xFF40E879) else white,fontSize=8.sp,fontWeight=FontWeight.Bold,modifier=Modifier.clip(RoundedCornerShape(3.dp)).background(Color(0xFF101D2B)).clickable{keyLock=!keyLock;engine.setKeyLock(deck,keyLock)}.padding(4.dp))
+  }
   Text("${formatTime(position)} / ${formatTime(duration)}",color=white,fontSize=9.sp)
   LinearProgressIndicator(progress={if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth().height(4.dp),color=accent,trackColor=Color(0xFF273244))
   Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
