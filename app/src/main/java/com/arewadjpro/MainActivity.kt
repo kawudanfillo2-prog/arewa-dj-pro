@@ -86,9 +86,9 @@ class MainActivity:ComponentActivity(){
   }
   Row(Modifier.fillMaxWidth().height(31.dp),horizontalArrangement=Arrangement.spacedBy(3.dp)){ Wave(blue,Modifier.weight(1f)); Wave(red,Modifier.weight(1f)) }
   Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-   Deck("DECK A",trackA?.name?:"Load a track",bpmA,blue,playingA,{if(trackA!=null){if(playingA)engine.pause(DualDeckAudioEngine.Deck.A) else engine.play(DualDeckAudioEngine.Deck.A)}else picker.launch(arrayOf("audio/*"))},positionA,durationA,{bpmA=it;engine.setBeatGrid(DualDeckAudioEngine.Deck.A,DualDeckAudioEngine.BeatGrid(it.toDouble()))},Modifier.weight(1f))
+   Deck(DualDeckAudioEngine.Deck.A,engine,"DECK A",trackA?.name?:"Load a track",bpmA,blue,playingA,{if(trackA!=null){if(playingA)engine.pause(DualDeckAudioEngine.Deck.A) else engine.play(DualDeckAudioEngine.Deck.A)}else picker.launch(arrayOf("audio/*"))},positionA,durationA,{bpmA=it;engine.setBeatGrid(DualDeckAudioEngine.Deck.A,DualDeckAudioEngine.BeatGrid(it.toDouble()))},Modifier.weight(1f))
    Mixer(selected,{selected=it},crossfader,{crossfader=it;engine.setCrossfader(it)},Modifier.width(166.dp).fillMaxHeight())
-   Deck("DECK B",trackB?.name?:"Load a track",bpmB,red,playingB,{if(trackB!=null){if(playingB)engine.pause(DualDeckAudioEngine.Deck.B) else engine.play(DualDeckAudioEngine.Deck.B)}else picker.launch(arrayOf("audio/*"))},positionB,durationB,{bpmB=it;engine.setBeatGrid(DualDeckAudioEngine.Deck.B,DualDeckAudioEngine.BeatGrid(it.toDouble()))},Modifier.weight(1f))
+   Deck(DualDeckAudioEngine.Deck.B,engine,"DECK B",trackB?.name?:"Load a track",bpmB,red,playingB,{if(trackB!=null){if(playingB)engine.pause(DualDeckAudioEngine.Deck.B) else engine.play(DualDeckAudioEngine.Deck.B)}else picker.launch(arrayOf("audio/*"))},positionB,durationB,{bpmB=it;engine.setBeatGrid(DualDeckAudioEngine.Deck.B,DualDeckAudioEngine.BeatGrid(it.toDouble()))},Modifier.weight(1f))
   }
   Row(Modifier.fillMaxWidth().height(47.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
    Tile("EFFECTS\nEcho  Reverb  Filter",Modifier.weight(1.05f))
@@ -128,7 +128,7 @@ private fun queryDisplayName(context:Context,uri:Uri):String{
 
 @Composable private fun Wave(accent:Color,modifier:Modifier){Row(modifier.fillMaxHeight().background(Color(0xFF07101C),RoundedCornerShape(4.dp)).padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){repeat(80){i->val h=listOf(7,15,22,11,26,17,9,23,13,19,8,27)[i%12];Box(Modifier.width(2.dp).height(h.dp).background(accent,RoundedCornerShape(2.dp)))}}}
 
-@Composable private fun Deck(label:String,title:String,bpm:Float,accent:Color,playing:Boolean,onPlay:()->Unit,position:Long,duration:Long,onBpm:(Float)->Unit,modifier:Modifier){
+@Composable private fun Deck(deck:DualDeckAudioEngine.Deck,engine:DualDeckAudioEngine,label:String,title:String,bpm:Float,accent:Color,playing:Boolean,onPlay:()->Unit,position:Long,duration:Long,onBpm:(Float)->Unit,modifier:Modifier){
  Column(modifier.fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(panel).border(1.dp,accent,RoundedCornerShape(7.dp)).padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text(label,color=accent,fontSize=9.sp,fontWeight=FontWeight.Bold);Text(title,color=white,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)}
@@ -138,10 +138,18 @@ private fun queryDisplayName(context:Context,uri:Uri):String{
   Text("${formatTime(position)} / ${formatTime(duration)}",color=white,fontSize=9.sp)
   LinearProgressIndicator(progress={if(duration>0)(position.toFloat()/duration).coerceIn(0f,1f) else 0f},modifier=Modifier.fillMaxWidth().height(4.dp),color=accent,trackColor=Color(0xFF273244))
   Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-   Column(Modifier.weight(.34f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("HOT CUE",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold);repeat(2){r->Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){repeat(2){c->Small("${r*2+c+1}",accent,Modifier.weight(1f))}}};Text("LOOP",color=white,fontSize=9.sp);Small("◀    ▶",accent);Small("IN   OUT",accent);Text("BEAT JUMP",color=white,fontSize=8.sp);Small("◀◀   ▶▶",accent)}
+   Column(Modifier.weight(.34f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+    Text("HOT CUE",color=white,fontSize=9.sp,fontWeight=FontWeight.Bold)
+    repeat(2){r->Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){repeat(2){col->val slot=r*2+col+1;Small("$slot",accent,Modifier.weight(1f)){engine.tapHotCue(deck,slot)}}}}
+    Text("LOOP",color=white,fontSize=9.sp)
+    Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){Small("IN",accent,Modifier.weight(1f)){engine.setLoopIn(deck)};Small("OUT",accent,Modifier.weight(1f)){engine.setLoopOut(deck)}}
+    Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){Small("LOOP",accent,Modifier.weight(1f)){engine.toggleLoop(deck)};Small("CLR",accent,Modifier.weight(1f)){engine.clearLoop(deck)}}
+    Text("BEAT JUMP",color=white,fontSize=8.sp)
+    Row(horizontalArrangement=Arrangement.spacedBy(2.dp)){Small("−",accent,Modifier.weight(1f)){engine.seekRelative(deck,-500L)};Small("+",accent,Modifier.weight(1f)){engine.seekRelative(deck,500L)}}
+   }
    Box(Modifier.weight(.66f).fillMaxHeight(),contentAlignment=Alignment.Center){Box(Modifier.fillMaxHeight(.95f).aspectRatio(1f).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF30343D),Color(0xFF05070B),Color.Black))).border(6.dp,accent,CircleShape),contentAlignment=Alignment.Center){Text("🎧\nDJ",color=accent,fontSize=22.sp,fontWeight=FontWeight.ExtraBold)}}
   }
-  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){Small("CUE",accent,Modifier.weight(1f));Box(Modifier.weight(1f).height(27.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF07111E)).border(1.dp,accent,RoundedCornerShape(4.dp)).clickable{onPlay()},contentAlignment=Alignment.Center){Text(if(playing)"Ⅱ" else "▶",color=accent,fontSize=16.sp,fontWeight=FontWeight.Bold)}}
+  Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){Small("CUE",accent,Modifier.weight(1f)){engine.returnToCue(deck)};Box(Modifier.weight(1f).height(27.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF07111E)).border(1.dp,accent,RoundedCornerShape(4.dp)).clickable{onPlay()},contentAlignment=Alignment.Center){Text(if(playing)"Ⅱ" else "▶",color=accent,fontSize=16.sp,fontWeight=FontWeight.Bold)}}
  }
 }
 private fun formatTime(ms:Long):String{val s=(ms.coerceAtLeast(0L)/1000).toInt();return "%02d:%02d".format(s/60,s%60)}
@@ -154,5 +162,5 @@ private fun formatTime(ms:Long):String{val s=(ms.coerceAtLeast(0L)/1000).toInt()
   Slider(value=crossfader,onValueChange=onCrossfader,colors=SliderDefaults.colors(thumbColor=white,activeTrackColor=blue,inactiveTrackColor=red))
  }
 }
-@Composable private fun Small(t:String,c:Color,m:Modifier=Modifier){Box(m.height(25.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF080D15)).border(1.dp,c,RoundedCornerShape(4.dp)),contentAlignment=Alignment.Center){Text(t,color=white,fontSize=10.sp,fontWeight=FontWeight.Bold)}}
+@Composable private fun Small(t:String,c:Color,m:Modifier=Modifier,onClick:()->Unit={}){Box(m.height(25.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF080D15)).border(1.dp,c,RoundedCornerShape(4.dp)).clickable{onClick()},contentAlignment=Alignment.Center){Text(t,color=white,fontSize=10.sp,fontWeight=FontWeight.Bold)}}
 @Composable private fun Tile(t:String,m:Modifier){Box(m.fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(panel).border(1.dp,Color(0xFF344257),RoundedCornerShape(6.dp)).padding(4.dp),contentAlignment=Alignment.Center){Text(t,color=white,fontSize=10.sp,fontWeight=FontWeight.Bold)}}
