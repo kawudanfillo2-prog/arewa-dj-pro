@@ -29,6 +29,10 @@ class DualDeckAudioEngine(context: Context) {
     val deckA = ExoPlayer.Builder(appContext).build()
     val deckB = ExoPlayer.Builder(appContext).build()
 
+    private val hotCues = mapOf(Deck.A to mutableMapOf<Int, Long>(), Deck.B to mutableMapOf<Int, Long>())
+    private val loops = mutableMapOf<Deck, Pair<Long, Long>>()
+    private val loopEnabled = mutableSetOf<Deck>()
+    private val cuePoints = mutableMapOf<Deck, Long>()
     private var gridA: BeatGrid? = null
     private var gridB: BeatGrid? = null
     private var master: Deck = Deck.A
@@ -37,7 +41,11 @@ class DualDeckAudioEngine(context: Context) {
     private val driftTask = object : Runnable {
         override fun run() {
             if (syncEnabled) correctDrift()
-            handler.postDelayed(this, 350L)
+            Deck.values().forEach { deck ->
+                val loop = loops[deck]
+                if (deck in loopEnabled && loop != null && player(deck).isPlaying && player(deck).currentPosition >= loop.second) player(deck).seekTo(loop.first)
+            }
+            handler.postDelayed(this, 40L)
         }
     }
 
@@ -47,11 +55,44 @@ class DualDeckAudioEngine(context: Context) {
         val player = player(deck)
         player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
+        hotCues.getValue(deck).clear()
+        loops.remove(deck)
+        loopEnabled.remove(deck)
+        cuePoints.remove(deck)
     }
 
     fun play(deck: Deck) = player(deck).play()
     fun pause(deck: Deck) = player(deck).pause()
 
+    fun seekRelative(deck: Deck, deltaMs: Long) {
+        val p = player(deck)
+        val max = p.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+        p.seekTo((p.currentPosition + deltaMs).coerceIn(0L, max))
+    }
+    fun setHotCue(deck: Deck, slot: Int) { require(slot in 1..4); hotCues.getValue(deck)[slot] = player(deck).currentPosition }
+    fun triggerHotCue(deck: Deck, slot: Int): Boolean {
+        val point = hotCues.getValue(deck)[slot] ?: return false
+        player(deck).seekTo(point); player(deck).play(); return true
+    }
+    fun setCuePoint(deck: Deck) { cuePoints[deck] = player(deck).currentPosition }
+    fun returnToCue(deck: Deck) { player(deck).pause(); player(deck).seekTo(cuePoints[deck] ?: 0L) }
+    fun setLoopIn(deck: Deck) {
+        val start = player(deck).currentPosition
+        val oldEnd = loops[deck]?.second
+        loops[deck] = start to (oldEnd?.takeIf { it > start } ?: start + 4_000L)
+        loopEnabled.remove(deck)
+    }
+    fun setLoopOut(deck: Deck) {
+        val end = player(deck).currentPosition
+        val start = loops[deck]?.first ?: (end - 4_000L).coerceAtLeast(0L)
+        if (end > start) { loops[deck] = start to end; loopEnabled.add(deck); player(deck).seekTo(start); player(deck).play() }
+    }
+    fun toggleLoop(deck: Deck): Boolean {
+        if (loops[deck] == null) { val start = player(deck).currentPosition; loops[deck] = start to (start + 4_000L) }
+        if (!loopEnabled.add(deck)) loopEnabled.remove(deck)
+        return deck in loopEnabled
+    }
+    fun clearLoop(deck: Deck) { loopEnabled.remove(deck); loops.remove(deck) }
     fun setBeatGrid(deck: Deck, grid: BeatGrid) {
         if (deck == Deck.A) gridA = grid else gridB = grid
     }
