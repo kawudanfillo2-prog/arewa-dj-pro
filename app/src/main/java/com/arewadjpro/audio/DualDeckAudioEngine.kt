@@ -78,7 +78,11 @@ class DualDeckAudioEngine(context: Context) {
         player(deck).seekTo(point); player(deck).play(); return true
     }
     fun setCuePoint(deck: Deck) { cuePoints[deck] = player(deck).currentPosition }
-    fun returnToCue(deck: Deck) { player(deck).pause(); player(deck).seekTo(cuePoints[deck] ?: 0L) }
+    fun returnToCue(deck: Deck) {
+        val p = player(deck)
+        if (p.isPlaying) { cuePoints[deck] = p.currentPosition; p.pause() }
+        else p.seekTo(cuePoints[deck] ?: 0L)
+    }
     fun setLoopIn(deck: Deck) {
         val start = player(deck).currentPosition
         val oldEnd = loops[deck]?.second
