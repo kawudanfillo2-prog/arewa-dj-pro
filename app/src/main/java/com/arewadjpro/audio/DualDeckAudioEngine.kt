@@ -32,6 +32,7 @@ class DualDeckAudioEngine(context: Context) {
     private val cuePoints = mutableMapOf<Deck, Long>()
     private val eqValues = mapOf(Deck.A to FloatArray(3), Deck.B to FloatArray(3))
     private val pitchValues = mutableMapOf(Deck.A to 1f, Deck.B to 1f)
+    private val keyLockEnabled = mutableSetOf<Deck>()
     private val equalizers = mutableMapOf<Deck, Equalizer>()
     private val bassBoosts = mutableMapOf<Deck, BassBoost>()
     private val virtualizers = mutableMapOf<Deck, Virtualizer>()
@@ -133,7 +134,7 @@ class DualDeckAudioEngine(context: Context) {
     fun disableSync() {
         syncEnabled = false
         val slave = other(master)
-        player(slave).setPlaybackParameters(PlaybackParameters(pitchValues[slave] ?: 1f, 1f))
+        player(slave).setPlaybackParameters(PlaybackParameters(pitchValues[slave] ?: 1f, if (slave in keyLockEnabled) 1f else (pitchValues[slave] ?: 1f)))
     }
     fun enableSync(enabled: Boolean): Boolean {
         if (!enabled) {
@@ -163,6 +164,17 @@ class DualDeckAudioEngine(context: Context) {
             if (mg != null && sg != null) (mg.bpm / sg.bpm).toFloat() else 1f
         } else 1f
         player(deck).setPlaybackParameters(PlaybackParameters((pitchValues[deck] ?: 1f) * syncRate, 1f))
+    }
+
+    fun setKeyLock(deck: Deck, enabled: Boolean) {
+        if (enabled) keyLockEnabled.add(deck) else keyLockEnabled.remove(deck)
+        val speed = pitchValues[deck] ?: 1f
+        val syncRate = if (syncEnabled && deck != master) {
+            val mg = grid(master); val sg = grid(deck)
+            if (mg != null && sg != null) (mg.bpm / sg.bpm).toFloat() else 1f
+        } else 1f
+        val rate = speed * syncRate
+        player(deck).setPlaybackParameters(PlaybackParameters(rate, if (enabled) 1f else rate))
     }
 
     fun setEq(deck: Deck, band: Int, value: Float) {
@@ -210,7 +222,7 @@ class DualDeckAudioEngine(context: Context) {
 
     private fun applyTempo(masterGrid: BeatGrid, slaveGrid: BeatGrid, slave: Deck) {
         val speed = (masterGrid.bpm / slaveGrid.bpm).toFloat() * (pitchValues[slave] ?: 1f)
-        player(slave).setPlaybackParameters(PlaybackParameters(speed.coerceIn(0.5f, 2f), 1f))
+        player(slave).setPlaybackParameters(PlaybackParameters(speed.coerceIn(0.5f, 2f), if (slave in keyLockEnabled) 1f else speed.coerceIn(0.5f, 2f)))
     }
     private fun alignBeatPhase(masterDeck: Deck, slaveDeck: Deck, masterGrid: BeatGrid, slaveGrid: BeatGrid) {
         val masterPhase = positiveModulo(player(masterDeck).currentPosition - masterGrid.firstBeatMs, masterGrid.beatMs) / masterGrid.beatMs
@@ -240,7 +252,7 @@ class DualDeckAudioEngine(context: Context) {
         } else {
             val base = (masterGrid.bpm / slaveGrid.bpm).toFloat() * (pitchValues[slave] ?: 1f)
             val nudge = (errorMs / slaveGrid.beatMs * 0.012).toFloat().coerceIn(-0.006f, 0.006f)
-            slavePlayer.setPlaybackParameters(PlaybackParameters((base + nudge).coerceIn(0.5f, 2f), 1f))
+            slavePlayer.setPlaybackParameters(PlaybackParameters((base + nudge).coerceIn(0.5f, 2f), if (slave in keyLockEnabled) 1f else (base + nudge).coerceIn(0.5f, 2f)))
         }
     }
     private fun positiveModulo(value: Long, divisor: Double): Double {
